@@ -11,7 +11,12 @@ export interface Tool {
 }
 
 export const tools: readonly Tool[] = [
-  { id: 'stack-crop', name: '重ねてクロップ', icon: 'scissors' },
+  {
+    id: 'stack-crop',
+    name: '重ねてクロップ',
+    icon: 'scissors',
+    component: () => import('./stack-crop/StackCrop.vue'),
+  },
   { id: 'easy-mosaic', name: 'かんたんモザイク', icon: 'noise-cube' },
 ];
 
