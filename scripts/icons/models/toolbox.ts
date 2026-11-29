@@ -1,12 +1,14 @@
+import { prism } from '../geometry.ts';
 import { PICO } from '../palette.ts';
-import { cube, group } from '../scene.ts';
+import { cube, group, solid } from '../scene.ts';
 import type { IconSpec } from '../spec.ts';
 
 const REST_YAW = -0.55;
 const LID_OPEN = -1.95;
 const LID_DEPTH = 0.86;
 const LID_WIDTH = 1.66;
-const LID_HEIGHT = 0.2;
+/** 正六角形を長い対角線で半分にした台形。底辺が奥行きと同じ長さ。 */
+const LID_HEIGHT = (LID_DEPTH / 2) * (Math.sqrt(3) / 2);
 const SCREWDRIVER_HIDDEN = 0.02;
 const SCREWDRIVER_OUT = 0.82;
 
@@ -20,10 +22,16 @@ interface Pose {
 }
 
 function build({ float, yaw, roll, lid, screwdriverY, screwdriverTilt }: Pose) {
-  // 蓋は奥の辺を軸に開く
+  // 蓋は奥の下の辺を軸に開く。断面（奥行き × 高さ）を x 方向に押し出す
+  const lidProfile = [
+    [0, 0],
+    [LID_DEPTH, 0],
+    [(LID_DEPTH * 3) / 4, LID_HEIGHT],
+    [LID_DEPTH / 4, LID_HEIGHT],
+  ] as const;
   const lidGroup = group(
     { position: [0, 0.8, -LID_DEPTH / 2], rotation: [lid, 0, 0] },
-    cube([LID_WIDTH, 0.2, LID_DEPTH], PICO.red, [0, 0.1, LID_DEPTH / 2]),
+    solid(prism(lidProfile, LID_WIDTH), PICO.red, { rotation: [0, -Math.PI / 2, 0] }),
     cube([0.08, 0.16, 0.08], PICO.darkGray, [-0.36, LID_HEIGHT + 0.08, LID_DEPTH / 2]),
     cube([0.08, 0.16, 0.08], PICO.darkGray, [0.36, LID_HEIGHT + 0.08, LID_DEPTH / 2]),
     cube([0.8, 0.08, 0.12], PICO.darkGray, [0, LID_HEIGHT + 0.18, LID_DEPTH / 2]),
