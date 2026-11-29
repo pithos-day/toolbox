@@ -64,7 +64,7 @@ export const toolbox: IconSpec = {
   name: 'toolbox',
   size: 80,
   fps: 8,
-  camera: { position: [0, 1.5, 4.4], target: [0, 0.2, 0], fov: 30 },
+  camera: { position: [0.18, 1.5, 4.6], target: [0.18, 0.25, 0], fov: 30 },
   frames: { idle: 8, intro: 3, loop: 8 },
   build(phase, t) {
     const wave = Math.sin(t * Math.PI * 2);

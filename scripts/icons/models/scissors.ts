@@ -73,7 +73,7 @@ export const scissors: IconSpec = {
   name: 'scissors',
   size: 64,
   fps: 10,
-  camera: { position: [0, 1.65, 3.2], target: [0, -0.1, 0], fov: 30 },
+  camera: { position: [0.05, 2.2, 4.4], target: [0.05, 0.12, 0], fov: 30 },
   frames: { idle: 1, intro: 0, loop: 6 },
   build(phase, t) {
     if (phase !== 'loop') return build(REST_OPEN, 0);
