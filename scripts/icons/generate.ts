@@ -11,7 +11,7 @@ import { scissors } from './models/scissors.ts';
 import { toolbox } from './models/toolbox.ts';
 import { quantize } from './palette.ts';
 import { encodePng } from './png.ts';
-import { render } from './raster.ts';
+import { type Image, render } from './raster.ts';
 import { flatten } from './scene.ts';
 import type { IconSpec, Phase } from './spec.ts';
 
@@ -25,6 +25,25 @@ interface Range {
 }
 
 type ManifestEntry = { size: number; fps: number; frames: number } & Record<Phase, Range>;
+
+/** 輪郭線（1px）を描く余白を含めて、コマの端から空けておく幅。 */
+const MIN_MARGIN = 2;
+
+/** 不透明な画素がコマの端に近すぎないか確かめる。近すぎると表示で切れて見える。 */
+function assertMargin(image: Image, label: string): void {
+  const { width, height, data } = image;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!data[(y * width + x) * 4 + 3]) continue;
+      const margin = Math.min(x, y, width - 1 - x, height - 1 - y);
+      if (margin < MIN_MARGIN) {
+        throw new Error(
+          `${label}: (${x}, ${y}) is ${margin}px from the edge; move the camera back`,
+        );
+      }
+    }
+  }
+}
 
 function phaseTime(phase: Phase, index: number, count: number): number {
   return phase === 'intro' ? (index + 1) / count : index / count;
@@ -44,6 +63,7 @@ function renderStrip(icon: IconSpec): { png: Buffer; entry: ManifestEntry } {
         icon.camera,
         icon.size,
       );
+      assertMargin(image, `${icon.name} ${phase} #${i}`);
       quantize(image);
       for (let y = 0; y < icon.size; y++) {
         const row = image.data.subarray(y * icon.size * 4, (y + 1) * icon.size * 4);
