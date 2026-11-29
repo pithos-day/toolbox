@@ -1,14 +1,38 @@
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  color-scheme: dark;
+  font-family: "Times New Roman", Times, "Hiragino Mincho ProN", "Yu Mincho", serif;
+  /* main.ts が生成したタイルで上書きする */
+  --stucco: none;
+}
+
+html {
+  background: #3156ad var(--stucco) repeat;
+  background-size: 256px 256px;
+  color: #ffffff;
+  image-rendering: pixelated;
+  min-height: 100%;
 }
 
 body {
   margin: 0;
 }
 
-main {
+.page {
   margin: 0 auto;
   max-width: 60rem;
-  padding: 2rem 1rem;
+  padding: 0 1rem;
+}
+
+hr {
+  border: none;
+  border-top: 3px groove #9db4ff;
+  margin: 1rem 0;
+}
+
+a {
+  color: #ffec27;
+}
+
+a:visited {
+  color: #ffa8e0;
 }
