@@ -11,7 +11,8 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "prepare": "husky"
   },
   "author": "pithos",
   "license": "MIT",
@@ -38,8 +39,15 @@
     "@types/node": "^24.19.4",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vue/tsconfig": "^0.9.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
     "typescript": "~6.0.3",
     "vite": "^8.4.0",
     "vue-tsc": "^3.3.14"
+  },
+  "lint-staged": {
+    "*.{ts,vue,js,json,jsonc,css,html}": [
+      "biome check --write --no-errors-on-unmatched"
+    ]
   }
 }
