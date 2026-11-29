@@ -7,10 +7,9 @@ export interface Tool {
   readonly icon: IconName;
 }
 
-// 中身はまだないので、名前はアイコンから付けた仮のもの。
 export const tools: readonly Tool[] = [
-  { id: 'scissors', name: 'Scissors', icon: 'scissors' },
-  { id: 'noise-cube', name: 'Noise Cube', icon: 'noise-cube' },
+  { id: 'stack-crop', name: '重ねてクロップ', icon: 'scissors' },
+  { id: 'easy-mosaic', name: 'かんたんモザイク', icon: 'noise-cube' },
 ];
 
 export function findTool(id: string): Tool | undefined {

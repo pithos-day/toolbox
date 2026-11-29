@@ -56,7 +56,8 @@ function deactivate(id: string): void {
 }
 
 .launchpad-label {
-  font-size: 1.25rem;
+  font-family: var(--font-mincho);
+  font-size: 1.15rem;
   text-shadow: 2px 2px 0 #0e1c4a;
 }
 

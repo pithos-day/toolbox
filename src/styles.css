@@ -3,6 +3,8 @@
   font-family: "Times New Roman", Times, "Hiragino Mincho ProN", "Yu Mincho", serif;
   /* main.ts が生成したタイルで上書きする */
   --stucco: none;
+  --font-mincho:
+    "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", "Noto Serif CJK JP", serif;
 }
 
 html {

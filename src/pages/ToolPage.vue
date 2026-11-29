@@ -35,8 +35,8 @@ const hovered = ref(false);
 }
 
 .tool-heading h2 {
-  font-size: 2.25rem;
-  font-style: italic;
+  font-family: var(--font-mincho);
+  font-size: 2rem;
   margin: 0;
   text-shadow: 2px 2px 0 #0e1c4a;
 }
