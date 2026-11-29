@@ -41,10 +41,15 @@ import { sampleLayers } from './sample';
 type Slot = 'a' | 'b';
 type Mode = 'move' | 'crop' | 'both';
 
-const MODES: { value: Mode; label: string }[] = [
-  { value: 'move', label: 'Bを動かす' },
-  { value: 'crop', label: '枠を動かす' },
-  { value: 'both', label: '両方動かす' },
+const MODES: { value: Mode; label: string; key: string; hint: string }[] = [
+  { value: 'move', label: 'B を動かす', key: '1', hint: 'ドラッグで B の位置を合わせる' },
+  { value: 'crop', label: '枠を動かす', key: '2', hint: 'ドラッグで切り抜く範囲を作る・動かす' },
+  { value: 'both', label: '両方動かす', key: '3', hint: 'B と枠の位置関係を保ったまま動かす' },
+];
+const FORMATS: { value: ExportFormat; label: string }[] = [
+  { value: 'png', label: 'PNG' },
+  { value: 'jpeg', label: 'JPEG' },
+  { value: 'webp', label: 'WebP' },
 ];
 const ZOOMS = [
   { value: 'fit', label: '全体' },
@@ -66,12 +71,19 @@ const CURSORS: Record<Handle | 'inside', string> = {
   inside: 'move',
 };
 const PREVIEW_WIDTH = 280;
-const PREVIEW_HEIGHT = 118;
+const PREVIEW_HEIGHT = 94;
 
-const button =
-  'min-h-10 cursor-pointer rounded-lg border border-border bg-raised px-3 text-sm text-fg hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40';
-const group = 'rounded-xl border border-border bg-surface p-4';
-const heading = 'mb-2.5 text-sm font-bold text-fg';
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+const buttonBase = `inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border text-sm disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`;
+const button = `${buttonBase} border-border bg-raised text-fg hover:border-muted disabled:hover:border-border`;
+const toggledButton = `${buttonBase} border-primary bg-primary/15 text-primary`;
+const primaryButton = `${buttonBase} border-primary bg-primary font-bold text-(--color-base) hover:brightness-110 disabled:hover:brightness-100`;
+const iconButton = `inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-raised hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${focusRing}`;
+const segment = `inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-sm ${focusRing}`;
+const segmentOn = 'bg-raised font-bold text-fg shadow-[inset_0_0_0_1px_var(--color-border)]';
+const segmentOff = 'text-muted hover:text-fg';
+const sectionHeading = 'text-xs font-bold tracking-wider text-muted';
 
 // --- 状態 ---
 
@@ -90,12 +102,12 @@ const format = ref<ExportFormat>('png');
 const quality = ref(92);
 const native = ref(false);
 const message = ref('');
+const messageIsError = ref(false);
 
 const stage = useTemplateRef('stage');
 const canvas = useTemplateRef('canvas');
 const previews: Record<Slot, HTMLCanvasElement | undefined> = { a: undefined, b: undefined };
-const stageWidth = ref(0);
-const viewportHeight = ref(window.innerHeight);
+const stageSize = ref({ width: 0, height: 0 });
 const cursor = ref('default');
 const draggingOver = ref<Slot | 'stage'>();
 
@@ -107,8 +119,8 @@ const zoom = computed(() => {
   if (!size) return 1;
   if (zoomChoice.value !== 'fit') return Number(zoomChoice.value);
   const fit = Math.min(
-    (stageWidth.value - 2) / size.width,
-    (viewportHeight.value * 0.76 - 26) / size.height,
+    (stageSize.value.width - 2) / size.width,
+    (stageSize.value.height - 2) / size.height,
     8,
   );
   return fit > 0 ? fit : 1;
@@ -136,6 +148,11 @@ function exportSize(slot: Slot): string {
   return `${Math.round(crop.value.w * factor)}×${Math.round(crop.value.h * factor)}`;
 }
 
+function say(text: string, isError = false): void {
+  message.value = text;
+  messageIsError.value = isError;
+}
+
 // --- 画像の読み込み ---
 
 function resetPlacement(): void {
@@ -161,13 +178,13 @@ function setLayer(slot: Slot, layer: Layer): void {
   layers[slot] = layer;
   if (slot === 'a') crop.value = fullRect(layer.size);
   if (slot === 'b' || !placed.value) resetPlacement();
-  message.value = '';
+  say('');
 }
 
 async function loadInto(files: File[], slots: Slot[]): Promise<void> {
   const images = files.filter((file) => file.type.startsWith('image/'));
   if (images.length === 0) {
-    message.value = '画像ファイルを選んでください';
+    say('画像ファイルを選んでください', true);
     return;
   }
   try {
@@ -177,7 +194,7 @@ async function loadInto(files: File[], slots: Slot[]): Promise<void> {
       if (slot) setLayer(slot, layer);
     });
   } catch (error) {
-    message.value = error instanceof Error ? error.message : String(error);
+    say(error instanceof Error ? error.message : String(error), true);
   }
 }
 
@@ -197,12 +214,21 @@ function onSlotDrop(event: DragEvent, slot: Slot): void {
   void loadInto([...(event.dataTransfer?.files ?? [])], [slot]);
 }
 
+/** 2 枚以上なら 1 枚目を A、2 枚目を B に、1 枚なら空いている方に入れる。 */
+function loadMany(list: FileList | null | undefined): void {
+  const files = [...(list ?? [])].filter((file) => file.type.startsWith('image/'));
+  void loadInto(files, files.length >= 2 ? ['a', 'b'] : [nextSlot()]);
+}
+
 function onStageDrop(event: DragEvent): void {
   draggingOver.value = undefined;
-  const files = [...(event.dataTransfer?.files ?? [])].filter((file) =>
-    file.type.startsWith('image/'),
-  );
-  void loadInto(files, files.length >= 2 ? ['a', 'b'] : [nextSlot()]);
+  loadMany(event.dataTransfer?.files);
+}
+
+function onStageFileInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  loadMany(input.files);
+  input.value = '';
 }
 
 function onPaste(event: ClipboardEvent): void {
@@ -377,7 +403,7 @@ function toImage(event: PointerEvent): Point {
 function warnIfFullFrame(): void {
   const a = sizeA.value;
   if (a && crop.value.w >= a.width && crop.value.h >= a.height) {
-    message.value = '枠が画像全体なので動かせません。先に「枠を動かす」で範囲を小さくしてください';
+    say('枠が画像全体なので動かせません。先に「枠を動かす」で範囲を小さくしてください', true);
   }
 }
 
@@ -453,7 +479,7 @@ function endDrag(): void {
 
 function setMode(next: Mode): void {
   mode.value = next;
-  message.value = '';
+  say('');
 }
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -544,7 +570,7 @@ function cropOverlap(): void {
   if (!layers.a || !layers.b) return;
   const overlap = overlapRect(placement, layers.b.size, layers.a.size);
   if (overlap) crop.value = overlap;
-  else message.value = 'A と B が重なっていません';
+  else say('A と B が重なっていません', true);
 }
 
 // --- 書き出し ---
@@ -560,26 +586,23 @@ async function save(slot: Slot): Promise<void> {
   });
   const blob = await canvasToBlob(output, format.value, clamp(quality.value, 10, 100) / 100);
   if (!blob) {
-    message.value = '画像を作れませんでした。範囲を小さくして試してください';
+    say('画像を作れませんでした。範囲を小さくして試してください', true);
     return;
   }
   const name = cropFileName(layer.name, blob);
   downloadBlob(blob, name);
-  message.value = `${name} を保存しました`;
+  say(`${name} を保存しました`);
 }
 
 async function saveBoth(): Promise<void> {
   await save('a');
   await save('b');
-  message.value = '2 枚とも保存しました';
+  if (!messageIsError.value) say('2 枚とも保存しました');
 }
 
 // --- 起動と後片付け ---
 
 let observer: ResizeObserver | undefined;
-const onResize = () => {
-  viewportHeight.value = window.innerHeight;
-};
 
 onMounted(() => {
   const style = getComputedStyle(document.documentElement);
@@ -589,11 +612,11 @@ onMounted(() => {
   };
   if (stage.value) {
     observer = new ResizeObserver(([entry]) => {
-      if (entry) stageWidth.value = entry.contentRect.width;
+      if (entry)
+        stageSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
     });
     observer.observe(stage.value);
   }
-  window.addEventListener('resize', onResize);
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('paste', onPaste);
 
@@ -608,7 +631,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   observer?.disconnect();
-  window.removeEventListener('resize', onResize);
   document.removeEventListener('keydown', onKeyDown);
   document.removeEventListener('paste', onPaste);
   cancelAnimationFrame(frame);
@@ -616,47 +638,88 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-[1600px] px-4 pb-8 sm:px-6">
-    <header class="flex flex-wrap items-baseline gap-x-5 gap-y-1 pt-5 pb-2">
+  <div class="mx-auto flex max-w-[1600px] flex-col px-4 pb-4 sm:px-6 min-[900px]:h-[calc(100dvh-2.5rem)] min-[900px]:min-h-[36rem]">
+    <header class="flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-4 pb-3">
       <h1 class="font-mincho text-3xl text-fg">重ねてクロップ</h1>
-      <p class="text-sm text-muted">
-        2枚を重ねて位置を合わせ、同じ範囲で両方を切り抜いて保存します。画像はこのブラウザの中だけで処理されます。
-      </p>
+      <p class="text-sm text-muted">2 枚を重ねて位置を合わせ、同じ範囲で両方を切り抜きます。画像はブラウザの外に出ません。</p>
     </header>
 
-    <div class="grid gap-5 pt-3 min-[900px]:grid-cols-[minmax(0,1fr)_340px]">
-      <section class="min-w-0">
-        <div class="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div class="inline-flex rounded-lg border border-border bg-surface p-0.5" role="group" aria-label="操作">
+    <div class="grid items-start gap-4 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:grid-cols-[minmax(0,1fr)_320px] min-[900px]:grid-rows-[minmax(0,1fr)]">
+      <section class="flex min-w-0 flex-col gap-2 min-[900px]:h-full">
+        <!-- ツールバー：操作の切り替えと見え方 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex w-full rounded-lg border border-border bg-sunken p-0.5 sm:inline-flex sm:w-auto" role="group" aria-label="ドラッグで動かすもの">
             <button
               v-for="item in MODES"
               :key="item.value"
               type="button"
-              class="min-h-9 cursor-pointer rounded-md px-3.5 text-sm focus-visible:outline-2 focus-visible:outline-primary"
-              :class="mode === item.value ? 'bg-fg font-bold text-(--color-base)' : 'text-fg hover:bg-raised'"
+              :class="[segment, 'flex-1 px-2 sm:flex-none sm:px-3', mode === item.value ? segmentOn : segmentOff]"
               :aria-pressed="mode === item.value"
+              :title="`${item.hint}（${item.key} キー）`"
               @click="setMode(item.value)"
             >
-              {{ item.label }}
+              <svg class="hidden size-4 shrink-0 min-[420px]:block" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <template v-if="item.value === 'move'">
+                  <rect x="1.75" y="1.75" width="8.5" height="8.5" rx="1" stroke-dasharray="2 1.5" />
+                  <rect x="5.75" y="5.75" width="8.5" height="8.5" rx="1" fill="currentColor" fill-opacity="0.25" />
+                </template>
+                <template v-else-if="item.value === 'crop'">
+                  <path d="M4 1v11h11M1 4h11v11" stroke-linecap="round" />
+                </template>
+                <template v-else>
+                  <rect x="1.75" y="1.75" width="12.5" height="12.5" rx="1" stroke-dasharray="2 1.5" />
+                  <rect x="4.75" y="4.75" width="6.5" height="6.5" fill="currentColor" fill-opacity="0.25" />
+                </template>
+              </svg>
+              <span>{{ item.label }}</span>
+              <kbd class="hidden rounded border border-border px-1 font-sans text-[0.6875rem] leading-4 font-normal text-subtle sm:inline">{{ item.key }}</kbd>
             </button>
           </div>
-          <label class="flex items-center gap-1.5 text-sm text-muted">
-            表示
-            <select
-              v-model="zoomChoice"
-              class="min-h-9 rounded-lg border border-border bg-sunken px-2 text-fg focus-visible:outline-2 focus-visible:outline-primary"
-            >
-              <option v-for="item in ZOOMS" :key="item.value" :value="item.value">{{ item.label }}</option>
+
+          <div class="flex flex-wrap items-center gap-x-3 rounded-lg border border-border bg-sunken px-3 py-1" :class="{ 'opacity-40': !layers.b }">
+            <label class="flex min-h-8 items-center gap-2 text-sm text-muted" title="B の不透明度">
+              <span>B</span>
+              <input
+                v-model.number="opacity"
+                type="range"
+                min="0"
+                max="100"
+                class="w-20 accent-primary disabled:cursor-not-allowed sm:w-24"
+                aria-label="B の不透明度"
+                :disabled="!layers.b || difference || hideB"
+              />
+              <output class="w-9 text-right text-fg tabular-nums">{{ opacity }}%</output>
+            </label>
+            <span class="h-5 w-px bg-border" aria-hidden="true" />
+            <label class="flex min-h-8 cursor-pointer items-center gap-1.5 text-sm" title="一致している部分が黒くなる">
+              <input v-model="difference" type="checkbox" class="size-4 accent-primary" :disabled="!layers.b" />
+              差分
+            </label>
+            <label class="flex min-h-8 cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap">
+              <input v-model="hideB" type="checkbox" class="size-4 accent-primary" :disabled="!layers.b" />
+              B を隠す
+            </label>
+          </div>
+
+          <label class="ml-auto flex items-center gap-2 text-sm text-muted">
+            <span class="sr-only">表示倍率</span>
+            <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.75" />
+              <path d="M10.5 10.5 14 14" stroke-linecap="round" />
+            </svg>
+            <select v-model="zoomChoice" :class="['min-h-9 rounded-lg border border-border bg-sunken px-2 text-sm text-fg', focusRing]">
+              <option v-for="item in ZOOMS" :key="item.value" :value="item.value">
+                {{ item.value === 'fit' && layers.a ? `全体（${Math.round(zoom * 100)}%）` : item.label }}
+              </option>
             </select>
           </label>
-          <span v-if="layers.a" class="text-sm text-muted tabular-nums">{{ Math.round(zoom * 100) }}%</span>
-          <span class="text-xs text-subtle">矢印キーで1px、Shift+矢印で10px移動 ・ 1／2／3 キーで切替</span>
         </div>
 
+        <!-- キャンバス -->
         <div
           ref="stage"
-          class="checker relative grid max-h-[76vh] min-h-80 place-items-center overflow-auto rounded-xl border border-border p-3"
-          :class="{ 'outline-3 -outline-offset-6 outline-dashed outline-warning': draggingOver === 'stage' }"
+          class="checker relative grid h-[clamp(16rem,50dvh,36rem)] place-items-center overflow-auto rounded-xl border border-border p-3 min-[900px]:h-auto min-[900px]:min-h-0 min-[900px]:flex-1"
+          :class="{ 'outline-2 -outline-offset-8 outline-dashed outline-primary': draggingOver === 'stage' }"
           @dragover.prevent="draggingOver = 'stage'"
           @dragleave="draggingOver = undefined"
           @drop.prevent="onStageDrop"
@@ -675,173 +738,198 @@ onBeforeUnmount(() => {
             @pointerup="endDrag"
             @pointercancel="endDrag"
           />
-          <p v-if="!layers.a" class="px-4 py-10 text-center text-muted">
-            ここに画像をドロップ（2枚同時なら1枚目がA、2枚目がB）
+          <div v-if="!layers.a" class="flex max-w-sm flex-col items-center gap-3 rounded-xl bg-surface/90 px-6 py-8 text-center">
+            <svg class="size-10 text-subtle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="3" y="3" width="13" height="13" rx="1.5" />
+              <rect x="8" y="8" width="13" height="13" rx="1.5" stroke-dasharray="3 2" />
+            </svg>
+            <p class="text-sm text-fg">画像をここにドロップ、または貼り付け</p>
+            <p class="text-xs text-muted">2 枚まとめて入れると、1 枚目が A（基準）、2 枚目が B（重ねる方）になります</p>
+            <label :class="[button, 'px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary']">
+              <input type="file" accept="image/*" multiple class="sr-only" @change="onStageFileInput" />
+              画像を選ぶ
+            </label>
+          </div>
+        </div>
+
+        <!-- ステータス -->
+        <div class="flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-0.5 text-xs">
+          <p
+            role="status"
+            aria-live="polite"
+            class="min-w-0"
+            :class="message ? (messageIsError ? 'text-warning' : 'text-success') : 'text-muted'"
+          >
+            {{ message || (usingSample ? '見本の画像を表示中です。自分の画像を読み込むと置き換わります。' : '') }}
+          </p>
+          <p class="hidden items-center gap-1.5 text-subtle sm:flex">
+            <kbd class="rounded border border-border px-1 font-sans">←↑↓→</kbd> 1px
+            <kbd class="ml-1 rounded border border-border px-1 font-sans">Shift</kbd>+矢印 10px
           </p>
         </div>
-        <p v-if="usingSample" class="mx-0.5 mt-2 text-xs text-muted">
-          見本の画像を表示中です。自分の画像を読み込むと置き換わります。
-        </p>
       </section>
 
-      <aside class="flex flex-col gap-3.5">
-        <div :class="group">
-          <h2 :class="heading">画像</h2>
-          <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2">
-            <label
-              v-for="slot in ['a', 'b'] as const"
-              :key="slot"
-              :class="[
-                'flex min-h-16 cursor-pointer flex-col gap-0.5 rounded-lg border-[1.5px] border-dashed bg-sunken p-2.5 hover:border-fg focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary',
-                draggingOver === slot ? 'border-fg' : 'border-border',
-                slot === 'b' ? 'order-3' : '',
-              ]"
-              @dragover.prevent.stop="draggingOver = slot"
-              @dragleave="draggingOver = undefined"
-              @drop.prevent.stop="onSlotDrop($event, slot)"
-            >
-              <input type="file" accept="image/*" class="sr-only" @change="onFileInput($event, slot)" />
-              <b class="text-sm text-fg">{{ slot === 'a' ? 'A　基準' : 'B　重ねる' }}</b>
-              <template v-if="layers[slot]">
-                <span class="truncate text-xs text-muted" :title="layers[slot]?.name">{{ layers[slot]?.name }}</span>
-                <span class="text-xs text-subtle tabular-nums">
+      <!-- サイドバー -->
+      <aside
+        class="flex flex-col overflow-hidden rounded-xl border border-border bg-surface min-[900px]:max-h-full"
+      >
+        <div class="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
+          <section class="p-4" aria-labelledby="stack-crop-images">
+            <div class="mb-2 flex items-center justify-between">
+              <h2 id="stack-crop-images" :class="sectionHeading">画像</h2>
+              <button
+                type="button"
+                :class="iconButton"
+                title="A と B を入れ替え"
+                aria-label="A と B を入れ替え"
+                :disabled="!layers.a && !layers.b"
+                @click="swap"
+              >
+                <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 2v12M5 14l-2.5-2.5M5 14l2.5-2.5M11 14V2M11 2 8.5 4.5M11 2l2.5 2.5" />
+                </svg>
+              </button>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label
+                v-for="slot in ['a', 'b'] as const"
+                :key="slot"
+                class="group flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border bg-sunken px-2.5 py-2 hover:border-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
+                :class="draggingOver === slot ? 'border-primary border-dashed' : 'border-border'"
+                @dragover.prevent.stop="draggingOver = slot"
+                @dragleave="draggingOver = undefined"
+                @drop.prevent.stop="onSlotDrop($event, slot)"
+              >
+                <input type="file" accept="image/*" class="sr-only" @change="onFileInput($event, slot)" />
+                <span
+                  class="grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold"
+                  :class="slot === 'a' ? 'bg-fg/10 text-fg' : 'bg-primary/15 text-primary'"
+                  aria-hidden="true"
+                >
+                  {{ slot.toUpperCase() }}
+                </span>
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="text-xs text-muted">{{ slot === 'a' ? '基準' : '重ねる' }}</span>
+                  <span v-if="layers[slot]" class="truncate text-sm text-fg" :title="layers[slot]?.name">{{ layers[slot]?.name }}</span>
+                  <span v-else class="text-sm text-subtle">クリックまたはドロップ</span>
+                </span>
+                <span v-if="layers[slot]" class="shrink-0 text-xs text-subtle tabular-nums">
                   {{ layers[slot]?.size.width }}×{{ layers[slot]?.size.height }}
                 </span>
-              </template>
-              <span v-else class="text-xs text-muted">クリックまたはドロップ</span>
-            </label>
-            <button
-              type="button"
-              :class="[button, 'order-2 w-11 self-center px-0']"
-              title="AとBを入れ替え"
-              aria-label="AとBを入れ替え"
-              @click="swap"
-            >
-              ⇄
-            </button>
-          </div>
+              </label>
+            </div>
+          </section>
+
+          <section class="p-4" aria-labelledby="stack-crop-placement">
+            <div class="mb-2 flex items-center justify-between">
+              <h2 id="stack-crop-placement" :class="sectionHeading">B の位置</h2>
+              <button
+                type="button"
+                :class="iconButton"
+                title="B の位置を元に戻す"
+                aria-label="B の位置を元に戻す"
+                :disabled="!ready"
+                @click="resetPlacement"
+              >
+                <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2v3.5H6" />
+                </svg>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <NumberField v-model="bLeft" label="X" unit="px" :digits="1" :disabled="!layers.b" />
+              <NumberField v-model="bTop" label="Y" unit="px" :digits="1" :disabled="!layers.b" />
+              <NumberField v-model="bScale" label="拡大" unit="%" :step="0.1" :min="1" :digits="1" :disabled="!layers.b" />
+              <NumberField v-model="bRotation" label="回転" unit="°" :step="0.1" :digits="1" :disabled="!layers.b" />
+            </div>
+            <div class="mt-2 grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                :class="[placement.flip ? toggledButton : button, 'px-2']"
+                :aria-pressed="placement.flip"
+                :disabled="!layers.b"
+                @click="placement.flip = !placement.flip"
+              >
+                左右反転
+              </button>
+              <button type="button" :class="[button, 'px-2']" :disabled="!ready" @click="centerB">中央へ</button>
+              <button type="button" :class="[button, 'px-2']" :disabled="!ready" title="B の幅を A の幅に合わせる" @click="fitBToWidth">
+                A の幅に
+              </button>
+            </div>
+          </section>
+
+          <section class="p-4" aria-labelledby="stack-crop-range">
+            <div class="mb-2 flex items-baseline justify-between">
+              <h2 id="stack-crop-range" :class="sectionHeading">切り抜く範囲</h2>
+              <span class="text-xs text-subtle">A の座標</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <NumberField label="X" unit="px" :model-value="crop.x" :min="0" :disabled="!layers.a" @update:model-value="setCropField('x', $event)" />
+              <NumberField label="Y" unit="px" :model-value="crop.y" :min="0" :disabled="!layers.a" @update:model-value="setCropField('y', $event)" />
+              <NumberField label="幅" unit="px" :model-value="crop.w" :min="1" :disabled="!layers.a" @update:model-value="setCropField('w', $event)" />
+              <NumberField label="高さ" unit="px" :model-value="crop.h" :min="1" :disabled="!layers.a" @update:model-value="setCropField('h', $event)" />
+            </div>
+            <div class="mt-2 grid grid-cols-2 gap-1.5">
+              <button type="button" :class="[button, 'px-2']" :disabled="!layers.a" @click="cropAll">画像全体</button>
+              <button type="button" :class="[button, 'px-2']" :disabled="!ready" @click="cropOverlap">重なる部分</button>
+            </div>
+          </section>
         </div>
 
-        <div :class="group">
-          <h2 :class="heading">B の重ね方</h2>
-          <label class="my-1.5 grid grid-cols-[5.5em_minmax(0,1fr)_3.5em] items-center gap-2 text-sm">
-            不透明度
-            <input v-model.number="opacity" type="range" min="0" max="100" class="w-full accent-primary" />
-            <output class="text-right tabular-nums">{{ opacity }}%</output>
-          </label>
-          <label class="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-            <input v-model="difference" type="checkbox" class="size-4.5 accent-primary" />
-            差分で表示（一致すると黒くなる）
-          </label>
-          <label class="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-            <input v-model="hideB" type="checkbox" class="size-4.5 accent-primary" />
-            B を隠す
-          </label>
-          <div class="my-1.5 grid grid-cols-2 gap-2">
-            <NumberField v-model="bLeft" label="位置 X（px）" :digits="1" :disabled="!layers.b" />
-            <NumberField v-model="bTop" label="位置 Y（px）" :digits="1" :disabled="!layers.b" />
-            <NumberField v-model="bScale" label="拡大率（%）" :step="0.1" :min="1" :digits="1" :disabled="!layers.b" />
-            <NumberField v-model="bRotation" label="回転（°）" :step="0.1" :digits="1" :disabled="!layers.b" />
-          </div>
-          <div class="mt-2 flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              :class="[button, placement.flip && 'border-fg bg-fg font-bold text-(--color-base)']"
-              :aria-pressed="placement.flip"
-              :disabled="!layers.b"
-              @click="placement.flip = !placement.flip"
-            >
-              左右反転
-            </button>
-            <button type="button" :class="button" :disabled="!ready" @click="centerB">中央に置く</button>
-            <button type="button" :class="button" :disabled="!ready" @click="fitBToWidth">A の幅に合わせる</button>
-            <button type="button" :class="button" :disabled="!ready" @click="resetPlacement">B をリセット</button>
-          </div>
-        </div>
-
-        <div :class="group">
-          <h2 :class="heading">切り抜く範囲（A の座標）</h2>
-          <div class="my-1.5 grid grid-cols-2 gap-2">
-            <NumberField
-              label="X"
-              :model-value="crop.x"
-              :min="0"
-              :disabled="!layers.a"
-              @update:model-value="setCropField('x', $event)"
-            />
-            <NumberField
-              label="Y"
-              :model-value="crop.y"
-              :min="0"
-              :disabled="!layers.a"
-              @update:model-value="setCropField('y', $event)"
-            />
-            <NumberField
-              label="幅"
-              :model-value="crop.w"
-              :min="1"
-              :disabled="!layers.a"
-              @update:model-value="setCropField('w', $event)"
-            />
-            <NumberField
-              label="高さ"
-              :model-value="crop.h"
-              :min="1"
-              :disabled="!layers.a"
-              @update:model-value="setCropField('h', $event)"
-            />
-          </div>
-          <div class="mt-2 flex flex-wrap gap-1.5">
-            <button type="button" :class="button" :disabled="!layers.a" @click="cropAll">画像全体</button>
-            <button type="button" :class="button" :disabled="!ready" @click="cropOverlap">A と B が重なる部分</button>
-          </div>
-        </div>
-
-        <div :class="group">
-          <h2 :class="heading">書き出し</h2>
-          <div class="mt-1 mb-1.5 grid grid-cols-2 gap-2.5">
+        <!-- 書き出し：いつでも押せるよう下に固定する -->
+        <section class="border-t border-border bg-raised/40 p-4" aria-labelledby="stack-crop-export">
+          <h2 id="stack-crop-export" :class="[sectionHeading, 'mb-2']">書き出し</h2>
+          <div class="grid grid-cols-2 gap-2">
             <figure v-for="slot in ['a', 'b'] as const" :key="slot" class="flex flex-col gap-1">
-              <div class="checker-small grid h-30 place-items-center overflow-hidden rounded-lg border border-border">
-                <canvas :ref="(element) => setPreview(slot, element)" class="block max-h-[118px] max-w-full" />
+              <div class="checker-small grid h-24 place-items-center overflow-hidden rounded-lg border border-border">
+                <canvas :ref="(element) => setPreview(slot, element)" class="block max-h-[94px] max-w-full" />
               </div>
-              <figcaption class="flex justify-between gap-1.5 text-xs text-muted">
-                <span>{{ slot.toUpperCase() }}</span>
-                <span class="tabular-nums">{{ exportSize(slot) }}</span>
+              <figcaption class="flex justify-between gap-1.5 text-xs">
+                <span :class="slot === 'a' ? 'text-fg' : 'text-primary'">{{ slot.toUpperCase() }}</span>
+                <span class="text-muted tabular-nums">{{ exportSize(slot) }}</span>
               </figcaption>
             </figure>
           </div>
-          <div class="my-1.5 grid grid-cols-2 gap-2">
-            <label class="flex flex-col gap-1 text-xs text-muted">
-              形式
-              <select
-                v-model="format"
-                class="min-h-10 rounded-lg border border-border bg-sunken px-2.5 text-[1rem] text-fg focus-visible:outline-2 focus-visible:outline-primary"
+
+          <div class="mt-3 flex items-center gap-2">
+            <div class="inline-flex rounded-lg border border-border bg-sunken p-0.5" role="group" aria-label="形式">
+              <button
+                v-for="item in FORMATS"
+                :key="item.value"
+                type="button"
+                :class="[segment, 'px-2.5', format === item.value ? segmentOn : segmentOff]"
+                :aria-pressed="format === item.value"
+                @click="format = item.value"
               >
-                <option value="png">PNG</option>
-                <option value="jpeg">JPEG</option>
-                <option value="webp">WebP</option>
-              </select>
-            </label>
-            <NumberField v-if="format !== 'png'" v-model="quality" label="画質（%）" :min="10" :max="100" />
+                {{ item.label }}
+              </button>
+            </div>
+            <div v-if="format !== 'png'" class="min-w-0 flex-1">
+              <NumberField v-model="quality" label="画質" unit="%" :min="10" :max="100" />
+            </div>
           </div>
-          <label class="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-            <input v-model="native" type="checkbox" class="size-4.5 accent-primary" />
+          <label class="mt-2 flex min-h-8 cursor-pointer items-center gap-2 text-sm" :class="{ 'opacity-40': !layers.b }">
+            <input v-model="native" type="checkbox" class="size-4 accent-primary" :disabled="!layers.b" />
             B を元の解像度で書き出す
           </label>
-          <div class="mt-2 flex flex-wrap gap-1.5">
+
+          <div class="mt-3 flex gap-1.5">
             <button
               type="button"
-              :class="[button, 'border-primary bg-primary font-bold text-(--color-base) hover:border-fg']"
+              :class="[primaryButton, 'flex-1 px-3']"
               :disabled="!ready"
               @click="saveBoth"
             >
+              <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11" />
+              </svg>
               両方保存
             </button>
-            <button type="button" :class="button" :disabled="!layers.a" @click="save('a')">A だけ</button>
-            <button type="button" :class="button" :disabled="!ready" @click="save('b')">B だけ</button>
+            <button type="button" :class="[button, 'px-3']" :disabled="!layers.a" @click="save('a')">A だけ</button>
+            <button type="button" :class="[button, 'px-3']" :disabled="!ready" @click="save('b')">B だけ</button>
           </div>
-          <p class="mt-1.5 min-h-[1.4em] text-xs text-fg" role="status" aria-live="polite">{{ message }}</p>
-        </div>
+        </section>
       </aside>
     </div>
   </div>

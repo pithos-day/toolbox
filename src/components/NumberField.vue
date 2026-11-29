@@ -14,6 +14,8 @@ const props = withDefaults(
     max?: number;
     /** 表示する小数の桁数 */
     digits?: number;
+    /** 入力欄の右に添える単位（px、% など） */
+    unit?: string;
     disabled?: boolean;
   }>(),
   { step: 1, digits: 0, disabled: false },
@@ -38,11 +40,13 @@ function onInput(event: Event): void {
 </script>
 
 <template>
-  <label class="flex flex-col gap-1 text-xs text-muted">
-    {{ label }}
+  <label
+    class="flex min-h-9 items-center rounded-lg border border-border bg-sunken text-xs text-muted focus-within:border-primary has-disabled:opacity-40"
+  >
+    <span class="shrink-0 pl-2.5 select-none">{{ label }}</span>
     <input
       type="number"
-      class="min-h-10 w-full rounded-lg border border-border bg-sunken px-2.5 text-[1rem] text-fg tabular-nums focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40"
+      class="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-right text-[1rem] text-fg sm:text-sm tabular-nums outline-none"
       :value="shown"
       :step="step"
       :min="min"
@@ -52,5 +56,6 @@ function onInput(event: Event): void {
       @input="onInput"
       @blur="draft = undefined"
     />
+    <span v-if="unit" class="shrink-0 pr-2.5 select-none">{{ unit }}</span>
   </label>
 </template>
