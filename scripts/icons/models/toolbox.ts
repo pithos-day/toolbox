@@ -1,0 +1,92 @@
+import { PICO } from '../palette.ts';
+import { cube, group } from '../scene.ts';
+import type { IconSpec } from '../spec.ts';
+
+const REST_YAW = -0.55;
+const LID_OPEN = -1.95;
+const LID_DEPTH = 0.86;
+const LID_WIDTH = 1.66;
+const LID_HEIGHT = 0.2;
+const SCREWDRIVER_HIDDEN = 0.02;
+const SCREWDRIVER_OUT = 0.82;
+
+interface Pose {
+  float: number;
+  yaw: number;
+  roll: number;
+  lid: number;
+  screwdriverY: number;
+  screwdriverTilt: number;
+}
+
+function build({ float, yaw, roll, lid, screwdriverY, screwdriverTilt }: Pose) {
+  // 蓋は奥の辺を軸に開く
+  const lidGroup = group(
+    { position: [0, 0.8, -LID_DEPTH / 2], rotation: [lid, 0, 0] },
+    cube([LID_WIDTH, 0.2, LID_DEPTH], PICO.red, [0, 0.1, LID_DEPTH / 2]),
+    cube([0.08, 0.16, 0.08], PICO.darkGray, [-0.36, LID_HEIGHT + 0.08, LID_DEPTH / 2]),
+    cube([0.08, 0.16, 0.08], PICO.darkGray, [0.36, LID_HEIGHT + 0.08, LID_DEPTH / 2]),
+    cube([0.8, 0.08, 0.12], PICO.darkGray, [0, LID_HEIGHT + 0.18, LID_DEPTH / 2]),
+  );
+
+  const screwdriver = group(
+    { position: [0.3, screwdriverY, 0.05], rotation: [0, 0, screwdriverTilt] },
+    cube([0.06, 0.34, 0.06], PICO.lightGray, [0, 0.17, 0]),
+    cube([0.2, 0.42, 0.2], PICO.yellow, [0, 0.55, 0]),
+  );
+
+  return group(
+    { position: [0, float, 0], rotation: [0, yaw, roll] },
+    group(
+      { position: [0, -0.4, 0] },
+      cube([1.6, 0.8, 0.8], PICO.red, [0, 0.4, 0]),
+      cube([1.66, 0.08, 0.86], PICO.darkPurple, [0, 0.04, 0]),
+      // 蓋を開けた時に見える中の暗がり
+      cube([1.48, 0.02, 0.68], PICO.black, [0, 0.805, 0]),
+      cube([0.14, 0.2, 0.05], PICO.lightGray, [-0.5, 0.72, 0.41]),
+      cube([0.14, 0.2, 0.05], PICO.lightGray, [0.5, 0.72, 0.41]),
+      screwdriver,
+      lidGroup,
+    ),
+  );
+}
+
+/** 赤い道具箱。いつもふわふわ浮いていて、hover で蓋が開いてドライバーが飛び出す。 */
+export const toolbox: IconSpec = {
+  name: 'toolbox',
+  size: 80,
+  fps: 8,
+  camera: { position: [0, 1.5, 4.4], target: [0, 0.2, 0], fov: 30 },
+  frames: { idle: 8, intro: 3, loop: 8 },
+  build(phase, t) {
+    const wave = Math.sin(t * Math.PI * 2);
+    if (phase === 'idle') {
+      return build({
+        float: wave * 0.07,
+        yaw: REST_YAW,
+        roll: 0,
+        lid: 0,
+        screwdriverY: SCREWDRIVER_HIDDEN,
+        screwdriverTilt: 0,
+      });
+    }
+    if (phase === 'intro') {
+      return build({
+        float: 0,
+        yaw: REST_YAW,
+        roll: 0,
+        lid: LID_OPEN * t,
+        screwdriverY: SCREWDRIVER_HIDDEN + (SCREWDRIVER_OUT - SCREWDRIVER_HIDDEN) * t,
+        screwdriverTilt: 0,
+      });
+    }
+    return build({
+      float: Math.abs(wave) * 0.06,
+      yaw: REST_YAW + wave * 0.2,
+      roll: wave * 0.04,
+      lid: LID_OPEN + wave * 0.12,
+      screwdriverY: SCREWDRIVER_OUT + wave * 0.05,
+      screwdriverTilt: wave * 0.2,
+    });
+  },
+};

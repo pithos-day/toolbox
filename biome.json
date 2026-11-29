@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/node_modules", "!**/dist", "!**/coverage"]
+    "includes": ["**", "!**/node_modules", "!**/dist", "!**/coverage", "!src/assets/icons"]
   },
   "formatter": {
     "enabled": true,

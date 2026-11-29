@@ -17,8 +17,4 @@ function emitLicenseFiles(): Plugin {
 
 export default defineConfig({
   plugins: [vue(), emitLicenseFiles()],
-  build: {
-    // three.js だけで 500 kB 近くあり、トップページのアイコンですぐ使うため分割しない
-    chunkSizeWarningLimit: 800,
-  },
 });

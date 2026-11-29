@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import PicoIcon from '../components/PicoIcon.vue';
+import PixelIcon from '../components/PixelIcon.vue';
 import SiteHeader from '../components/SiteHeader.vue';
 import { findTool } from '../tools/registry';
 
@@ -16,7 +16,7 @@ const hovered = ref(false);
     <template v-if="tool">
       <div class="tool-heading">
         <div @mouseenter="hovered = true" @mouseleave="hovered = false">
-          <PicoIcon :key="tool.id" :model="tool.icon" :resolution="48" :scale="2" :active="hovered" />
+          <PixelIcon :name="tool.icon" :scale="1" :active="hovered" />
         </div>
         <h2>{{ tool.name }}</h2>
       </div>

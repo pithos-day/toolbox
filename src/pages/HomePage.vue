@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import PicoIcon from '../components/PicoIcon.vue';
+import PixelIcon from '../components/PixelIcon.vue';
 import SiteHeader from '../components/SiteHeader.vue';
 import { tools } from '../tools/registry';
 
@@ -26,7 +26,7 @@ function deactivate(id: string): void {
             @focus="activeId = tool.id"
             @blur="deactivate(tool.id)"
           >
-            <PicoIcon :model="tool.icon" :resolution="64" :scale="2" :active="activeId === tool.id" />
+            <PixelIcon :name="tool.icon" :active="activeId === tool.id" />
             <span class="launchpad-label">{{ tool.name }}</span>
           </RouterLink>
         </li>

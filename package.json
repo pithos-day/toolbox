@@ -17,9 +17,11 @@
     "notices": "node scripts/generate-notices.ts",
     "notices:check": "node scripts/generate-notices.ts --check",
     "notices:audit": "node scripts/generate-notices.ts --audit",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm knip && pnpm notices:check",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm knip && pnpm icons:check && pnpm notices:check",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "icons": "node scripts/icons/generate.ts",
+    "icons:check": "node scripts/icons/generate.ts --check"
   },
   "author": "pithos",
   "license": "MIT",
@@ -39,14 +41,12 @@
   },
   "packageManager": "pnpm@11.8.0",
   "dependencies": {
-    "three": "^0.187.0",
     "vue": "^3.5.46",
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@types/node": "^24.19.4",
-    "@types/three": "^0.187.0",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vue/tsconfig": "^0.9.1",
     "husky": "^9.1.7",
@@ -61,6 +61,7 @@
     "*.{ts,vue,js,json,jsonc,css,html}": [
       "biome check --write --no-errors-on-unmatched"
     ],
-    "{package.json,pnpm-lock.yaml}": "node scripts/generate-notices.ts --check"
+    "{package.json,pnpm-lock.yaml}": "node scripts/generate-notices.ts --check",
+    "scripts/icons/**/*.ts": "node scripts/icons/generate.ts --check"
   }
 }

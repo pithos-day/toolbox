@@ -1,3 +1,5 @@
+import type { Image } from './raster.ts';
+
 /** PICO-8 の 16 色。picoCAD もこのパレットで描く。 */
 export const PICO = {
   black: 0x000000,
@@ -18,25 +20,31 @@ export const PICO = {
   peach: 0xffccaa,
 } as const;
 
-const PALETTE = Object.values(PICO).map((hex) => [
+type Rgb = readonly [number, number, number];
+
+const PALETTE: readonly Rgb[] = Object.values(PICO).map((hex) => [
   (hex >> 16) & 0xff,
   (hex >> 8) & 0xff,
   hex & 0xff,
 ]);
-
 /** 4x4 の Bayer 行列（0〜15）。 */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const DITHER_STRENGTH = 20;
-const OUTLINE = [0, 0, 0];
+const OUTLINE: Rgb = [0, 0, 0];
 
-function nearest(r: number, g: number, b: number): number[] {
-  let best = PALETTE[0] ?? OUTLINE;
+function chroma(r: number, g: number, b: number): number {
+  return Math.max(r, g, b) - Math.min(r, g, b);
+}
+
+function nearest(r: number, g: number, b: number): Rgb {
+  let best = OUTLINE;
   let bestDistance = Number.POSITIVE_INFINITY;
+  // 灰色に近い色が青や紫に化けないよう、彩度の差も距離に入れる
+  const neutral = chroma(r, g, b) < 48;
   for (const color of PALETTE) {
-    const dr = r - (color[0] ?? 0);
-    const dg = g - (color[1] ?? 0);
-    const db = b - (color[2] ?? 0);
-    const distance = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+    const [dr, dg, db] = [r - color[0], g - color[1], b - color[2]];
+    const dc = neutral ? chroma(...color) : 0;
+    const distance = 2 * dr * dr + 4 * dg * dg + 3 * db * db + 6 * dc * dc;
     if (distance < bestDistance) {
       bestDistance = distance;
       best = color;
@@ -46,32 +54,35 @@ function nearest(r: number, g: number, b: number): number[] {
 }
 
 /**
- * レンダリング結果を PICO-8 のパレットに減色し、輪郭に 1px の黒い線を付ける。
+ * PICO-8 のパレットに減色し、輪郭に 1px の黒い線を付ける。
  * 半透明は使わず、アルファは不透明か透明のどちらかにする。
  */
-export function quantize(image: ImageData): void {
-  const { data, width, height } = image;
+export function quantize({ data, width, height }: Image): void {
   const opaque = new Uint8Array(width * height);
+  const write = (index: number, [r, g, b]: Rgb) => {
+    data[index * 4] = r;
+    data[index * 4 + 1] = g;
+    data[index * 4 + 2] = b;
+    data[index * 4 + 3] = 255;
+  };
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
-      const p = i * 4;
-      if ((data[p + 3] ?? 0) < 128) {
-        data[p + 3] = 0;
+      if ((data[i * 4 + 3] ?? 0) < 128) {
+        data[i * 4 + 3] = 0;
         continue;
       }
       opaque[i] = 1;
       const offset = ((BAYER[(y % 4) * 4 + (x % 4)] ?? 0) / 16 - 0.5) * DITHER_STRENGTH;
-      const color = nearest(
-        (data[p] ?? 0) + offset,
-        (data[p + 1] ?? 0) + offset,
-        (data[p + 2] ?? 0) + offset,
+      write(
+        i,
+        nearest(
+          (data[i * 4] ?? 0) + offset,
+          (data[i * 4 + 1] ?? 0) + offset,
+          (data[i * 4 + 2] ?? 0) + offset,
+        ),
       );
-      data[p] = color[0] ?? 0;
-      data[p + 1] = color[1] ?? 0;
-      data[p + 2] = color[2] ?? 0;
-      data[p + 3] = 255;
     }
   }
 
@@ -84,12 +95,7 @@ export function quantize(image: ImageData): void {
         (x < width - 1 && opaque[i + 1]) ||
         (y > 0 && opaque[i - width]) ||
         (y < height - 1 && opaque[i + width]);
-      if (!touches) continue;
-      const p = i * 4;
-      data[p] = OUTLINE[0] ?? 0;
-      data[p + 1] = OUTLINE[1] ?? 0;
-      data[p + 2] = OUTLINE[2] ?? 0;
-      data[p + 3] = 255;
+      if (touches) write(i, OUTLINE);
     }
   }
 }

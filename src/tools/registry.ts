@@ -1,18 +1,16 @@
-import { createNoiseCube } from '../icons/models/noise-cube';
-import { createScissors } from '../icons/models/scissors';
-import type { IconFactory } from '../icons/types';
+import type { IconName } from '../components/PixelIcon.vue';
 
 export interface Tool {
   /** URL に使う ID（/#/tools/<id>）。 */
   readonly id: string;
   readonly name: string;
-  readonly icon: IconFactory;
+  readonly icon: IconName;
 }
 
 // 中身はまだないので、名前はアイコンから付けた仮のもの。
 export const tools: readonly Tool[] = [
-  { id: 'scissors', name: 'Scissors', icon: createScissors },
-  { id: 'noise-cube', name: 'Noise Cube', icon: createNoiseCube },
+  { id: 'scissors', name: 'Scissors', icon: 'scissors' },
+  { id: 'noise-cube', name: 'Noise Cube', icon: 'noise-cube' },
 ];
 
 export function findTool(id: string): Tool | undefined {

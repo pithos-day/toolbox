@@ -1,0 +1,53 @@
+{
+  "toolbox": {
+    "size": 80,
+    "fps": 8,
+    "frames": 19,
+    "idle": {
+      "start": 0,
+      "count": 8
+    },
+    "intro": {
+      "start": 8,
+      "count": 3
+    },
+    "loop": {
+      "start": 11,
+      "count": 8
+    }
+  },
+  "scissors": {
+    "size": 64,
+    "fps": 10,
+    "frames": 7,
+    "idle": {
+      "start": 0,
+      "count": 1
+    },
+    "intro": {
+      "start": 1,
+      "count": 0
+    },
+    "loop": {
+      "start": 1,
+      "count": 6
+    }
+  },
+  "noise-cube": {
+    "size": 64,
+    "fps": 10,
+    "frames": 17,
+    "idle": {
+      "start": 0,
+      "count": 1
+    },
+    "intro": {
+      "start": 1,
+      "count": 0
+    },
+    "loop": {
+      "start": 1,
+      "count": 16
+    }
+  }
+}

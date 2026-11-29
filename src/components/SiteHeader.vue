@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { createToolbox } from '../icons/models/toolbox';
-import PicoIcon from './PicoIcon.vue';
+import PixelIcon from './PixelIcon.vue';
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false });
 
@@ -18,7 +17,7 @@ const hovered = ref(false);
       @mouseenter="hovered = true"
       @mouseleave="hovered = false"
     >
-      <PicoIcon :model="createToolbox" :resolution="compact ? 48 : 80" :scale="2" :active="hovered" />
+      <PixelIcon name="toolbox" :scale="compact ? 1 : 2" :active="hovered" />
     </div>
   </header>
 </template>
