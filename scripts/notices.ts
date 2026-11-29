@@ -66,8 +66,12 @@ function readMatchingFiles(directory: string, pattern: RegExp): string | undefin
 /**
  * 配布物に同梱される依存のライセンス全文と NOTICE を収集する。
  * 全文を確認できない依存が 1 つでもあれば、義務を満たせないため例外にする。
+ * パッケージに LICENSE が入っていない依存は、licenseTextFallbacks（`name@version` がキー）で補う。
  */
-export function collectPackageNotices(report: LicenseReport): NoticeEntry[] {
+export function collectPackageNotices(
+  report: LicenseReport,
+  licenseTextFallbacks: Readonly<Record<string, string>> = {},
+): NoticeEntry[] {
   const entries: NoticeEntry[] = [];
   const problems: string[] = [];
 
@@ -81,7 +85,7 @@ export function collectPackageNotices(report: LicenseReport): NoticeEntry[] {
         }
 
         const directory = pkg.paths[index] ?? '';
-        const licenseText = readMatchingFiles(directory, LICENSE_FILE);
+        const licenseText = readMatchingFiles(directory, LICENSE_FILE) ?? licenseTextFallbacks[id];
         if (!licenseText) {
           problems.push(`${id}: no license file found in ${directory}`);
           return;

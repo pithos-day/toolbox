@@ -13,6 +13,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { LICENSE_TEXT_FALLBACKS } from './license-fallbacks.ts';
 import {
   collectPackageNotices,
   type LicenseReport,
@@ -43,7 +44,7 @@ function readLicenseReport(scope: 'production' | 'all'): LicenseReport {
 
 function generate(): string {
   const entries: NoticeEntry[] = [
-    ...collectPackageNotices(readLicenseReport('production')),
+    ...collectPackageNotices(readLicenseReport('production'), LICENSE_TEXT_FALLBACKS),
     // ...readVendoredNotices(ROOT),
   ];
   return renderNotices(readProjectName(), entries);
