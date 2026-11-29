@@ -6,14 +6,20 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "pnpm notices && vite build",
     "preview": "vite preview",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "prepare": "husky",
-    "knip": "knip"
+    "knip": "knip",
+    "notices": "node scripts/generate-notices.ts",
+    "notices:check": "node scripts/generate-notices.ts --check",
+    "notices:audit": "node scripts/generate-notices.ts --audit",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm knip && pnpm notices:check",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "author": "pithos",
   "license": "MIT",
@@ -45,11 +51,13 @@
     "lint-staged": "^17.6.3",
     "typescript": "~6.0.3",
     "vite": "^8.4.0",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
   },
   "lint-staged": {
     "*.{ts,vue,js,json,jsonc,css,html}": [
       "biome check --write --no-errors-on-unmatched"
-    ]
+    ],
+    "{package.json,pnpm-lock.yaml}": "node scripts/generate-notices.ts --check"
   }
 }
