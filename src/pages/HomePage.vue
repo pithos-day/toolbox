@@ -12,6 +12,7 @@ function deactivate(id: string): void {
 </script>
 
 <template>
+  <div class="retro">
   <SiteHeader />
   <main class="page">
     <hr />
@@ -33,9 +34,19 @@ function deactivate(id: string): void {
       </ul>
     </nav>
   </main>
+  <footer class="page site-footer">
+    <hr />
+    <small>&copy; 2026 pithos</small>
+  </footer>
+  </div>
 </template>
 
 <style scoped>
+.site-footer {
+  padding-bottom: 2rem;
+  text-align: center;
+}
+
 .launchpad {
   display: grid;
   gap: 2rem 1rem;

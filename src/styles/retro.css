@@ -1,0 +1,33 @@
+/*
+ * トップページの、インターネット初期のウェブサイト風の見た目。
+ * ツールのページは Tailwind（theme.css）で作るので、ここのスタイルは .retro の中だけに効かせる。
+ */
+.retro {
+  background: #3156ad var(--stucco) repeat;
+  background-size: 256px 256px;
+  color: #ffffff;
+  font-family: "Times New Roman", Times, var(--font-mincho);
+  image-rendering: pixelated;
+  min-height: 100vh;
+}
+
+.retro .page {
+  margin: 0 auto;
+  max-width: 60rem;
+  padding: 0 1rem;
+}
+
+.retro hr {
+  border: none;
+  border-top: 3px groove #9db4ff;
+  margin: 1rem 0;
+}
+
+.retro a {
+  color: #ffec27;
+  text-decoration: underline;
+}
+
+.retro a:visited {
+  color: #ffa8e0;
+}

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -16,5 +17,5 @@ function emitLicenseFiles(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), emitLicenseFiles()],
+  plugins: [vue(), tailwindcss(), emitLicenseFiles()],
 });

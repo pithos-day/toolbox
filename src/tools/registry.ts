@@ -1,3 +1,4 @@
+import type { Component } from 'vue';
 import type { IconName } from '../components/PixelIcon.vue';
 
 export interface Tool {
@@ -5,6 +6,8 @@ export interface Tool {
   readonly id: string;
   readonly name: string;
   readonly icon: IconName;
+  /** ツールの画面。まだないツールは工事中の表示になる。 */
+  readonly component?: () => Promise<Component>;
 }
 
 export const tools: readonly Tool[] = [

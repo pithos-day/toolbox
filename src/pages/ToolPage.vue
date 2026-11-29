@@ -1,52 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import PixelIcon from '../components/PixelIcon.vue';
-import SiteHeader from '../components/SiteHeader.vue';
+import { computed, defineAsyncComponent } from 'vue';
 import { findTool } from '../tools/registry';
 
 const props = defineProps<{ id: string }>();
 const tool = computed(() => findTool(props.id));
-const hovered = ref(false);
+const body = computed(() => {
+  const loader = tool.value?.component;
+  return loader ? defineAsyncComponent(loader) : undefined;
+});
 </script>
 
 <template>
-  <SiteHeader compact />
-  <main class="page">
-    <hr />
-    <template v-if="tool">
-      <div class="tool-heading">
-        <div @mouseenter="hovered = true" @mouseleave="hovered = false">
-          <PixelIcon :name="tool.icon" :scale="1" :active="hovered" />
-        </div>
-        <h2>{{ tool.name }}</h2>
-      </div>
-      <p class="under-construction">このページは工事中です。</p>
-    </template>
-    <p v-else class="under-construction">ツールが見つかりません。</p>
-    <p><RouterLink to="/">&laquo; Toolbox に戻る</RouterLink></p>
-  </main>
+  <div class="min-h-screen">
+    <nav class="border-b border-border px-4 py-2 text-sm sm:px-6">
+      <RouterLink to="/" class="text-muted hover:text-fg">&larr; Toolbox</RouterLink>
+    </nav>
+    <component :is="body" v-if="body" :key="id" />
+    <main v-else class="mx-auto max-w-3xl px-4 py-10">
+      <h1 v-if="tool" class="font-mincho text-3xl text-fg">{{ tool.name }}</h1>
+      <p class="mt-4 rounded-xl border border-border bg-surface p-6 text-center">
+        {{ tool ? 'このツールはまだ準備中です。' : 'ツールが見つかりません。' }}
+      </p>
+    </main>
+  </div>
 </template>
-
-<style scoped>
-.tool-heading {
-  align-items: center;
-  display: flex;
-  gap: 0.75rem;
-}
-
-.tool-heading h2 {
-  font-family: var(--font-mincho);
-  font-size: 2rem;
-  margin: 0;
-  text-shadow: 2px 2px 0 #0e1c4a;
-}
-
-.under-construction {
-  background: #c0c0c0;
-  border: 3px outset #e0e0e0;
-  color: #000000;
-  margin: 2rem 0;
-  padding: 1rem;
-  text-align: center;
-}
-</style>

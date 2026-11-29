@@ -42,9 +42,25 @@ function readLicenseReport(scope: 'production' | 'all'): LicenseReport {
   return output.startsWith('{') ? (JSON.parse(output) as LicenseReport) : {};
 }
 
+/**
+ * devDependencies のうち、コードの一部が配布物に入るもの。
+ * tailwindcss は、ビルドした CSS に preflight（リセット CSS）などを出力する。
+ */
+const BUNDLED_DEV_DEPENDENCIES = new Set(['tailwindcss']);
+
+function pickPackages(report: LicenseReport, names: ReadonlySet<string>): LicenseReport {
+  const picked: LicenseReport = {};
+  for (const [license, packages] of Object.entries(report)) {
+    const matches = packages.filter((pkg) => names.has(pkg.name));
+    if (matches.length > 0) picked[license] = matches;
+  }
+  return picked;
+}
+
 function generate(): string {
   const entries: NoticeEntry[] = [
     ...collectPackageNotices(readLicenseReport('production'), LICENSE_TEXT_FALLBACKS),
+    ...collectPackageNotices(pickPackages(readLicenseReport('all'), BUNDLED_DEV_DEPENDENCIES)),
     // ...readVendoredNotices(ROOT),
   ];
   return renderNotices(readProjectName(), entries);

@@ -1,0 +1,7 @@
+@import "./theme.css";
+@import "./retro.css";
+
+@theme static {
+  --font-mincho:
+    "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", "Noto Serif CJK JP", serif;
+}
