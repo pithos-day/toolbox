@@ -35,12 +35,24 @@ import {
 import { sampleLayers } from '../stack-crop/sample';
 import { MIN_STRENGTH } from './effects';
 import { History } from './history';
-import { type Effect, type EffectKind, exportCanvas, type Region, renderMosaic } from './render';
+import {
+  type Effect,
+  type EffectKind,
+  exportCanvas,
+  type Region,
+  renderMosaic,
+  traceShape,
+} from './render';
+import { insideShape, type Shape, squareCorner } from './shape';
 
 const KINDS: { value: EffectKind; label: string; strengthLabel: string }[] = [
   { value: 'pixelate', label: 'モザイク', strengthLabel: 'マスの大きさ' },
   { value: 'blur', label: 'ぼかし', strengthLabel: 'ぼかしの半径' },
   { value: 'fill', label: '塗りつぶし', strengthLabel: '' },
+];
+const SHAPES: { value: Shape; label: string }[] = [
+  { value: 'rect', label: '四角' },
+  { value: 'ellipse', label: '円' },
 ];
 const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: 'png', label: 'PNG' },
@@ -82,7 +94,12 @@ const usingSample = ref(false);
 const regions = ref<Region[]>([]);
 const selectedId = ref<number>();
 /** 新しい範囲に使う効果。最後に選んだ設定を引き継ぐ。 */
-const defaults = reactive<Effect>({ kind: 'pixelate', strength: 12, color: '#000000' });
+const defaults = reactive<Effect>({
+  kind: 'pixelate',
+  strength: 12,
+  color: '#000000',
+  shape: 'rect',
+});
 const showFrames = ref(true);
 const format = ref<ExportFormat>('png');
 const quality = ref(92);
@@ -291,8 +308,10 @@ function select(id: number | undefined): void {
   selectedId.value = id;
   const region = selected.value;
   // 選んだ範囲の設定を、次に作る範囲にも引き継ぐ
-  if (region)
-    Object.assign(defaults, { kind: region.kind, strength: region.strength, color: region.color });
+  if (region) {
+    const { kind, strength, color, shape } = region;
+    Object.assign(defaults, { kind, strength, color, shape });
+  }
 }
 
 function setEffect(patch: Partial<Effect>): void {
@@ -350,15 +369,16 @@ function draw(): void {
     ctx.font = `bold ${11 * px}px sans-serif`;
     ctx.textBaseline = 'middle';
     for (const region of regions.value) {
-      const { x, y, w, h } = region.rect;
+      const { x, y } = region.rect;
+      traceShape(ctx, region.shape, region.rect);
       ctx.setLineDash([]);
       ctx.lineWidth = 3 * px;
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
-      ctx.strokeRect(x, y, w, h);
+      ctx.stroke();
       ctx.setLineDash([5 * px, 4 * px]);
       ctx.lineWidth = px;
       ctx.strokeStyle = colors.frame;
-      ctx.strokeRect(x, y, w, h);
+      ctx.stroke();
       // 一覧と見比べられるよう、左上に番号を付ける
       const label = String(region.id);
       const tagW = ctx.measureText(label).width + 8 * px;
@@ -373,13 +393,23 @@ function draw(): void {
   const region = selected.value;
   if (region) {
     const { x, y, w, h } = region.rect;
+    if (region.shape !== 'rect') {
+      // ハンドルの位置が分かるよう、外接する四角を薄く描く
+      ctx.setLineDash([3 * px, 3 * px]);
+      ctx.lineWidth = px;
+      ctx.strokeStyle = colors.selected;
+      ctx.globalAlpha = 0.6;
+      ctx.strokeRect(x, y, w, h);
+      ctx.globalAlpha = 1;
+    }
+    traceShape(ctx, region.shape, region.rect);
     ctx.setLineDash([]);
     ctx.lineWidth = 3.5 * px;
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
-    ctx.strokeRect(x, y, w, h);
+    ctx.stroke();
     ctx.lineWidth = 1.5 * px;
     ctx.strokeStyle = colors.selected;
-    ctx.strokeRect(x, y, w, h);
+    ctx.stroke();
     const handle = 9 * px;
     for (const point of Object.values(handlePoints(region.rect))) {
       ctx.fillStyle = '#101418';
@@ -446,7 +476,10 @@ function toImage(event: PointerEvent): Point {
   };
 }
 
-/** p の上にある範囲。選んでいる範囲のハンドルと内側を、重なりより優先する。 */
+/**
+ * p の上にある範囲。選んでいる範囲のハンドルと内側（楕円でも外接する四角）を、重なりより優先する。
+ * 選んでいない範囲は形の内側だけで当たりを取る。
+ */
 function pick(p: Point): { region: Region; hit: Handle | 'inside' } | undefined {
   const current = selected.value;
   if (current) {
@@ -454,7 +487,7 @@ function pick(p: Point): { region: Region; hit: Handle | 'inside' } | undefined 
     if (hit) return { region: current, hit };
   }
   for (const region of listed.value) {
-    if (hitTest(region.rect, p, 0) === 'inside') return { region, hit: 'inside' };
+    if (insideShape(region.shape, region.rect, p)) return { region, hit: 'inside' };
   }
   return undefined;
 }
@@ -499,7 +532,9 @@ function onPointerMove(event: PointerEvent): void {
       drag.region.rect = resizeRect(drag.rect, drag.handle, dx, dy, s);
       break;
     case 'new': {
-      const rect = rectFromCorners(drag.start.x, drag.start.y, p.x, p.y, s);
+      // Shift を押している間は正方形（円）にそろえる
+      const corner = event.shiftKey ? squareCorner(drag.start, p) : p;
+      const rect = rectFromCorners(drag.start.x, drag.start.y, corner.x, corner.y, s);
       if (drag.region) drag.region.rect = rect;
       else if (Math.hypot(dx, dy) * zoom.value >= NEW_REGION_THRESHOLD) {
         drag.region = addRegion(rect);
@@ -697,6 +732,7 @@ onBeforeUnmount(() => {
             <kbd class="rounded border border-border px-1 font-sans">←↑↓→</kbd> 1px
             <kbd class="ml-1 rounded border border-border px-1 font-sans">Shift</kbd>+矢印 10px
             <kbd class="ml-1 rounded border border-border px-1 font-sans">Delete</kbd> 削除
+            <kbd class="ml-1 rounded border border-border px-1 font-sans">Shift</kbd>+ドラッグ 正方形・正円
             <kbd class="ml-1 rounded border border-border px-1 font-sans">Ctrl+Z</kbd> 元に戻す
             <kbd class="ml-1 rounded border border-border px-1 font-sans">Ctrl+ホイール</kbd> 拡大縮小
           </p>
@@ -770,6 +806,10 @@ onBeforeUnmount(() => {
                   </span>
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span class="flex items-center gap-1.5 text-sm text-fg">
+                      <svg class="size-3.5 shrink-0 text-muted" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" :aria-label="region.shape === 'ellipse' ? '円' : '四角'" role="img">
+                        <ellipse v-if="region.shape === 'ellipse'" cx="7" cy="7" rx="5.5" ry="5.5" />
+                        <rect v-else x="1.75" y="1.75" width="10.5" height="10.5" rx="1" />
+                      </svg>
                       <span
                         v-if="region.kind === 'fill'"
                         class="size-3 shrink-0 rounded-sm border border-border"
@@ -835,6 +875,23 @@ onBeforeUnmount(() => {
                 :disabled="!layer"
                 @click="setEffect({ kind: item.value })"
               >
+                {{ item.label }}
+              </button>
+            </div>
+            <div class="mt-2 flex rounded-lg border border-border bg-sunken p-0.5" role="group" aria-label="範囲の形">
+              <button
+                v-for="item in SHAPES"
+                :key="item.value"
+                type="button"
+                :class="[segment, 'flex-1 px-2', effect.shape === item.value ? segmentOn : segmentOff]"
+                :aria-pressed="effect.shape === item.value"
+                :disabled="!layer"
+                @click="setEffect({ shape: item.value })"
+              >
+                <svg class="size-3.5 shrink-0" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <ellipse v-if="item.value === 'ellipse'" cx="7" cy="7" rx="5.5" ry="5.5" />
+                  <rect v-else x="1.75" y="1.75" width="10.5" height="10.5" rx="1" />
+                </svg>
                 {{ item.label }}
               </button>
             </div>
