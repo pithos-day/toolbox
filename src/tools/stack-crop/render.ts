@@ -70,10 +70,10 @@ const EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
 };
 
-/** 元のファイル名から、切り抜いた画像のファイル名を作る。ブラウザが形式に対応していなければ PNG になる。 */
-export function cropFileName(name: string, blob: Blob): string {
+/** 元のファイル名に suffix を足して、書き出すファイル名を作る。ブラウザが形式に対応していなければ PNG になる。 */
+export function outputFileName(name: string, blob: Blob, suffix: string): string {
   const base = (name || 'image').replace(/\.[^.]+$/, '');
-  return `${base}_crop.${EXTENSIONS[blob.type] ?? 'png'}`;
+  return `${base}_${suffix}.${EXTENSIONS[blob.type] ?? 'png'}`;
 }
 
 export function downloadBlob(blob: Blob, fileName: string): void {

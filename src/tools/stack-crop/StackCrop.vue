@@ -28,12 +28,12 @@ import {
 import {
   applyPlacement,
   canvasToBlob,
-  cropFileName,
   downloadBlob,
   drawPlaced,
   type ExportFormat,
   type Layer,
   loadImageFile,
+  outputFileName,
   renderCrop,
 } from './render';
 import { sampleLayers } from './sample';
@@ -589,7 +589,7 @@ async function save(slot: Slot): Promise<void> {
     say('画像を作れませんでした。範囲を小さくして試してください', true);
     return;
   }
-  const name = cropFileName(layer.name, blob);
+  const name = outputFileName(layer.name, blob, 'crop');
   downloadBlob(blob, name);
   say(`${name} を保存しました`);
 }
