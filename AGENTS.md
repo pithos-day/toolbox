@@ -5,7 +5,7 @@
 ## 方針
 
 - フロントエンドだけで完結させる。処理はすべてブラウザ内で行い、サーバーや外部 API を前提にしない
-- 公開先は未定。決まるまでルーティングは hash 方式（`/#/tools/<id>`）のままにする
+- 公開先は Cloudflare Workers（`wrangler.jsonc` で `dist/` を静的アセットとして配信）。ルーティングは hash 方式（`/#/tools/<id>`）
 - トップページは遊びの見た目（インターネット初期のウェブサイト風。青い漆喰の背景、Times の italic の見出し、明朝体のツール名、picoCAD 風のローポリ 3D アイコン）
 - ツールのページは実用重視で、Tailwind CSS と `src/styles/theme.css` の色（`bg-surface`・`text-fg`・`border-border` など）で作る。ツール名の見出しだけ明朝体（`font-mincho`）にする
 
@@ -16,6 +16,7 @@
 - `src/styles/`: `app.css` が入口。`theme.css`（Tailwind の色）と `retro.css`（トップページ用）を読み込む。`retro.css` は `.retro` の中にだけ効かせ、ツールのページに漏らさない
 - `src/components/PixelIcon.vue`: アイコンのスプライトを CSS の `steps()` で再生する
 - `scripts/icons/`: アイコンを描く自作のソフトウェアレンダラーとモデル。three.js は使わない
+- `wrangler.jsonc`: Cloudflare Workers の設定。Worker のコードは持たず、`pnpm run deploy` でビルドしてアセットだけを上げる
 - `src/assets/icons/`: `pnpm icons` が書き出す生成物（PNG と `manifest.json`。`favicon.png` は道具箱の絵から作る）
 
 ## 作業の規則

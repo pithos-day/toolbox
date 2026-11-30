@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "pnpm notices && vite build",
     "preview": "vite preview",
+    "deploy": "pnpm build && wrangler deploy",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
@@ -57,7 +58,8 @@
     "typescript": "~6.0.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.3.14",
+    "wrangler": "^4.169.1"
   },
   "lint-staged": {
     "*.{ts,vue,js,json,jsonc,css,html}": [

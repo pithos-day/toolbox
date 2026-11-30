@@ -1,6 +1,7 @@
 # ビルドスクリプトの実行ポリシー (pnpm v11+ は allowBuilds マップを使用)
 allowBuilds:
   esbuild: true
+  workerd: true
 
 # packageManagerDependencies がある環境で pnpm run のたびに install が走るため無効化
 verifyDepsBeforeRun: false
