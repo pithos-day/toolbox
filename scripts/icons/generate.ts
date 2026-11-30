@@ -1,5 +1,6 @@
 /**
- * picoCAD 風の 3D アイコンを描いて、コマを横に並べた PNG と、再生用の manifest.json を書き出す。
+ * picoCAD 風の 3D アイコンを描いて、コマを横に並べた PNG と、再生用の manifest.json、
+ * 道具箱の絵から作る favicon.png を書き出す。
  *
  *   node scripts/icons/generate.ts          生成する
  *   node scripts/icons/generate.ts --check  生成済みのファイルが最新か検証する
@@ -17,6 +18,7 @@ import type { IconSpec, Phase } from './spec.ts';
 
 const OUTPUT = path.resolve(import.meta.dirname, '../../src/assets/icons');
 const ICONS: readonly IconSpec[] = [toolbox, scissors, noiseCube];
+const FAVICON = toolbox;
 const PHASES: readonly Phase[] = ['idle', 'intro', 'loop'];
 
 interface Range {
@@ -49,7 +51,38 @@ function phaseTime(phase: Phase, index: number, count: number): number {
   return phase === 'intro' ? (index + 1) / count : index / count;
 }
 
-function renderStrip(icon: IconSpec): { png: Buffer; entry: ManifestEntry } {
+/** 不透明な画素を囲む正方形で切り抜く。favicon が小さく表示されても絵が潰れないよう、余白を詰める。 */
+function cropSquare(image: Image, x0: number, frameSize: number): Image {
+  let left = frameSize;
+  let top = frameSize;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < frameSize; y++) {
+    for (let x = 0; x < frameSize; x++) {
+      if (!image.data[(y * image.width + x0 + x) * 4 + 3]) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  const side = Math.max(right - left, bottom - top) + 1;
+  const offsetX = left - Math.floor((side - (right - left + 1)) / 2);
+  const offsetY = top - Math.floor((side - (bottom - top + 1)) / 2);
+  const data = new Uint8ClampedArray(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const sx = offsetX + x;
+      const sy = offsetY + y;
+      if (sx < 0 || sy < 0 || sx >= frameSize || sy >= frameSize) continue;
+      const from = (sy * image.width + x0 + sx) * 4;
+      data.set(image.data.subarray(from, from + 4), (y * side + x) * 4);
+    }
+  }
+  return { width: side, height: side, data };
+}
+
+function renderStrip(icon: IconSpec): { image: Image; png: Buffer; entry: ManifestEntry } {
   const total = PHASES.reduce((sum, phase) => sum + icon.frames[phase], 0);
   const strip = new Uint8ClampedArray(icon.size * total * icon.size * 4);
   const ranges = {} as Record<Phase, Range>;
@@ -71,8 +104,10 @@ function renderStrip(icon: IconSpec): { png: Buffer; entry: ManifestEntry } {
       }
     }
   }
+  const image = { width: icon.size * total, height: icon.size, data: strip };
   return {
-    png: encodePng({ width: icon.size * total, height: icon.size, data: strip }),
+    image,
+    png: encodePng(image),
     entry: { size: icon.size, fps: icon.fps, frames: total, ...ranges },
   };
 }
@@ -82,9 +117,16 @@ function main(): void {
   const files = new Map<string, Buffer>();
   const manifest: Record<string, ManifestEntry> = {};
   for (const icon of ICONS) {
-    const { png, entry } = renderStrip(icon);
+    const { image, png, entry } = renderStrip(icon);
     files.set(`${icon.name}.png`, png);
     manifest[icon.name] = entry;
+    // favicon は道具箱の普段の絵（idle の 1 コマ目）
+    if (icon === FAVICON) {
+      files.set(
+        'favicon.png',
+        encodePng(cropSquare(image, entry.idle.start * icon.size, icon.size)),
+      );
+    }
   }
   files.set('manifest.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`));
 

@@ -16,7 +16,7 @@
 - `src/styles/`: `app.css` が入口。`theme.css`（Tailwind の色）と `retro.css`（トップページ用）を読み込む。`retro.css` は `.retro` の中にだけ効かせ、ツールのページに漏らさない
 - `src/components/PixelIcon.vue`: アイコンのスプライトを CSS の `steps()` で再生する
 - `scripts/icons/`: アイコンを描く自作のソフトウェアレンダラーとモデル。three.js は使わない
-- `src/assets/icons/`: `pnpm icons` が書き出す生成物（PNG と `manifest.json`）
+- `src/assets/icons/`: `pnpm icons` が書き出す生成物（PNG と `manifest.json`。`favicon.png` は道具箱の絵から作る）
 
 ## 作業の規則
 
