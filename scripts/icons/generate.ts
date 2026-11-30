@@ -1,6 +1,6 @@
 /**
  * picoCAD 風の 3D アイコンを描いて、コマを横に並べた PNG と、再生用の manifest.json、
- * 道具箱の絵から作る favicon.png を書き出す。
+ * アイコンごとの favicon（favicons/<name>.png）を書き出す。
  *
  *   node scripts/icons/generate.ts          生成する
  *   node scripts/icons/generate.ts --check  生成済みのファイルが最新か検証する
@@ -18,7 +18,6 @@ import type { IconSpec, Phase } from './spec.ts';
 
 const OUTPUT = path.resolve(import.meta.dirname, '../../src/assets/icons');
 const ICONS: readonly IconSpec[] = [toolbox, scissors, noiseCube];
-const FAVICON = toolbox;
 const PHASES: readonly Phase[] = ['idle', 'intro', 'loop'];
 
 interface Range {
@@ -120,13 +119,11 @@ function main(): void {
     const { image, png, entry } = renderStrip(icon);
     files.set(`${icon.name}.png`, png);
     manifest[icon.name] = entry;
-    // favicon は道具箱の普段の絵（idle の 1 コマ目）
-    if (icon === FAVICON) {
-      files.set(
-        'favicon.png',
-        encodePng(cropSquare(image, entry.idle.start * icon.size, icon.size)),
-      );
-    }
+    // favicon は普段の絵（idle の 1 コマ目）
+    files.set(
+      `favicons/${icon.name}.png`,
+      encodePng(cropSquare(image, entry.idle.start * icon.size, icon.size)),
+    );
   }
   files.set('manifest.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`));
 
@@ -144,7 +141,7 @@ function main(): void {
     return;
   }
 
-  mkdirSync(OUTPUT, { recursive: true });
+  mkdirSync(path.join(OUTPUT, 'favicons'), { recursive: true });
   for (const [name, content] of files) writeFileSync(path.join(OUTPUT, name), content);
   console.log(`Generated ${files.size} files in ${path.relative(process.cwd(), OUTPUT)}`);
 }

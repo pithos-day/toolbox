@@ -17,7 +17,7 @@
 - `src/components/PixelIcon.vue`: アイコンのスプライトを CSS の `steps()` で再生する
 - `scripts/icons/`: アイコンを描く自作のソフトウェアレンダラーとモデル。three.js は使わない
 - `wrangler.jsonc`: Cloudflare Workers の設定。Worker のコードは持たず、`pnpm run deploy` でビルドしてアセットだけを上げる
-- `src/assets/icons/`: `pnpm icons` が書き出す生成物（PNG と `manifest.json`。`favicon.png` は道具箱の絵から作る）
+- `src/assets/icons/`: `pnpm icons` が書き出す生成物（PNG と `manifest.json`、アイコンごとの favicon `favicons/<name>.png`）
 
 ## 作業の規則
 

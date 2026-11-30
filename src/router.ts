@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { updateHead } from './head';
 import HomePage from './pages/HomePage.vue';
 import ToolPage from './pages/ToolPage.vue';
+import { findTool } from './tools/registry';
 
 // hash 方式だった頃の URL（/#/tools/<id>）で開かれたら、今の URL に置き換える。
 if (location.hash.startsWith('#/')) {
@@ -16,4 +18,8 @@ export const router = createRouter({
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
   scrollBehavior: () => ({ top: 0 }),
+});
+
+router.afterEach((to) => {
+  updateHead(to.name === 'tool' ? findTool(String(to.params.id)) : undefined);
 });
