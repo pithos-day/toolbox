@@ -34,6 +34,7 @@ import {
 } from '../stack-crop/render';
 import { sampleLayers } from '../stack-crop/sample';
 import { MIN_STRENGTH } from './effects';
+import { History } from './history';
 import { type Effect, type EffectKind, exportCanvas, type Region, renderMosaic } from './render';
 
 const KINDS: { value: EffectKind; label: string; strengthLabel: string }[] = [
@@ -157,6 +158,7 @@ function setLayer(next: Layer, sample = false): void {
   selectedId.value = undefined;
   nextId = 1;
   defaults.strength = defaultStrength(next.size);
+  resetHistory();
   say('');
 }
 
@@ -191,6 +193,67 @@ function onPaste(event: ClipboardEvent): void {
   const file = item?.getAsFile();
   if (file) void load([file]);
 }
+
+// --- 元に戻す ---
+
+/**
+ * 変更が止まってから履歴に記録するまでの待ち時間（ms）。
+ * スライダーや数値の入力、矢印キーの連打は、手を止めた所で 1 回の操作として数える。
+ */
+const COMMIT_DELAY = 400;
+const history = new History('[]');
+/** History は reactive ではないので、変わったことをこれで知らせる。 */
+const historyVersion = ref(0);
+const canUndo = computed(() => historyVersion.value >= 0 && history.canUndo);
+const canRedo = computed(() => historyVersion.value >= 0 && history.canRedo);
+let commitTimer = 0;
+
+function snapshot(): string {
+  return JSON.stringify(regions.value);
+}
+
+function commitNow(): void {
+  clearTimeout(commitTimer);
+  commitTimer = 0;
+  if (history.commit(snapshot())) historyVersion.value++;
+}
+
+function scheduleCommit(): void {
+  clearTimeout(commitTimer);
+  // ドラッグ中は離した時にまとめて記録する
+  commitTimer = window.setTimeout(() => {
+    if (!drag) commitNow();
+  }, COMMIT_DELAY);
+}
+
+function resetHistory(): void {
+  clearTimeout(commitTimer);
+  commitTimer = 0;
+  history.reset(snapshot());
+  historyVersion.value++;
+}
+
+function restore(state: string | undefined): void {
+  if (state === undefined) return;
+  regions.value = JSON.parse(state) as Region[];
+  if (!selected.value) selectedId.value = undefined;
+  historyVersion.value++;
+}
+
+function undo(): void {
+  if (drag) return;
+  commitNow();
+  restore(history.undo());
+}
+
+function redo(): void {
+  if (drag) return;
+  commitNow();
+  restore(history.redo());
+}
+
+// 戻した直後も呼ばれるが、記録済みの状態と同じなので履歴は増えない
+watch(regions, scheduleCommit, { deep: true });
 
 // --- 範囲の操作 ---
 
@@ -399,6 +462,8 @@ function pick(p: Point): { region: Region; hit: Handle | 'inside' } | undefined 
 function onPointerDown(event: PointerEvent): void {
   if (!size.value || !canvas.value || event.button !== 0) return;
   canvas.value.focus();
+  // ドラッグの前までの変更を、ドラッグとは別の操作として記録しておく
+  commitNow();
   const start = toImage(event);
   const target = pick(start);
   if (!target) {
@@ -446,12 +511,23 @@ function onPointerMove(event: PointerEvent): void {
 }
 
 function endDrag(): void {
+  if (!drag) return;
   drag = undefined;
+  commitNow();
 }
 
 function onKeyDown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, select, textarea') || !size.value) return;
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    const key = event.key.toLowerCase();
+    if (key === 'z' || key === 'y') {
+      event.preventDefault();
+      if (key === 'z' && !event.shiftKey) undo();
+      else redo();
+    }
+    return;
+  }
   const region = selected.value;
   if (event.key === 'Escape') {
     select(undefined);
@@ -514,12 +590,14 @@ onMounted(() => {
   addRegion({ x: 690, y: 70, w: 140, h: 140 });
   defaults.kind = 'pixelate';
   selectedId.value = undefined;
+  resetHistory();
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeyDown);
   document.removeEventListener('paste', onPaste);
   cancelAnimationFrame(frame);
+  clearTimeout(commitTimer);
 });
 </script>
 
@@ -543,6 +621,18 @@ onBeforeUnmount(() => {
           </p>
 
           <div class="ml-auto flex items-center gap-2">
+            <div class="flex items-center">
+              <button type="button" :class="iconButton" title="元に戻す（Ctrl+Z）" aria-label="元に戻す" :disabled="!canUndo" @click="undo">
+                <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5.5 3 2.5 6l3 3M2.5 6h7a4 4 0 0 1 0 8H7" />
+                </svg>
+              </button>
+              <button type="button" :class="iconButton" title="やり直す（Ctrl+Shift+Z）" aria-label="やり直す" :disabled="!canRedo" @click="redo">
+                <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m10.5 3 3 3-3 3M13.5 6h-7a4 4 0 0 0 0 8H9" />
+                </svg>
+              </button>
+            </div>
             <label class="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-sunken px-3 text-sm whitespace-nowrap">
               <input v-model="showFrames" type="checkbox" class="size-4 accent-primary" :disabled="!layer" />
               枠を表示
@@ -607,6 +697,7 @@ onBeforeUnmount(() => {
             <kbd class="rounded border border-border px-1 font-sans">←↑↓→</kbd> 1px
             <kbd class="ml-1 rounded border border-border px-1 font-sans">Shift</kbd>+矢印 10px
             <kbd class="ml-1 rounded border border-border px-1 font-sans">Delete</kbd> 削除
+            <kbd class="ml-1 rounded border border-border px-1 font-sans">Ctrl+Z</kbd> 元に戻す
             <kbd class="ml-1 rounded border border-border px-1 font-sans">Ctrl+ホイール</kbd> 拡大縮小
           </p>
         </div>
