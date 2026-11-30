@@ -2,7 +2,7 @@ import type { Component } from 'vue';
 import type { IconName } from '../components/PixelIcon.vue';
 
 export interface Tool {
-  /** URL に使う ID（/#/tools/<id>）。 */
+  /** URL に使う ID（/tools/<id>）。 */
   readonly id: string;
   readonly name: string;
   readonly icon: IconName;

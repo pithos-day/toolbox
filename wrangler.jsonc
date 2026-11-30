@@ -3,7 +3,9 @@
   "name": "toolbox",
   "compatibility_date": "2026-11-16",
   // Worker のコードは持たず、vite build の成果物を静的アセットとして配信する。
+  // 該当するファイルがないパス（/tools/<id> など）には index.html を返し、ルーティングは vue-router に任せる。
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
   }
 }

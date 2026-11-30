@@ -5,7 +5,7 @@
 ## 方針
 
 - フロントエンドだけで完結させる。処理はすべてブラウザ内で行い、サーバーや外部 API を前提にしない
-- 公開先は Cloudflare Workers（`wrangler.jsonc` で `dist/` を静的アセットとして配信）。ルーティングは hash 方式（`/#/tools/<id>`）
+- 公開先は Cloudflare Workers（`wrangler.jsonc` で `dist/` を静的アセットとして配信）。ルーティングは history 方式（`/tools/<id>`）。直接開かれたパスには `not_found_handling` で `index.html` を返す
 - トップページは遊びの見た目（インターネット初期のウェブサイト風。青い漆喰の背景、Times の italic の見出し、明朝体のツール名、picoCAD 風のローポリ 3D アイコン）
 - ツールのページは実用重視で、Tailwind CSS と `src/styles/theme.css` の色（`bg-surface`・`text-fg`・`border-border` など）で作る。ツール名の見出しだけ明朝体（`font-mincho`）にする
 
