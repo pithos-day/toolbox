@@ -11,6 +11,7 @@ import {
   watch,
 } from 'vue';
 import NumberField from '../../components/NumberField.vue';
+import { useCanvasZoom } from '../../composables/useCanvasZoom';
 import {
   clamp,
   fullRect,
@@ -51,14 +52,6 @@ const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: 'jpeg', label: 'JPEG' },
   { value: 'webp', label: 'WebP' },
 ];
-const ZOOMS = [
-  { value: 'fit', label: '全体' },
-  { value: '0.5', label: '50%' },
-  { value: '1', label: '100%' },
-  { value: '2', label: '200%' },
-  { value: '4', label: '400%' },
-  { value: '8', label: '800%' },
-];
 const CURSORS: Record<Handle | 'inside', string> = {
   nw: 'nwse-resize',
   se: 'nwse-resize',
@@ -97,7 +90,6 @@ const opacity = ref(50);
 const difference = ref(false);
 const hideB = ref(false);
 const mode = ref<Mode>('move');
-const zoomChoice = ref('fit');
 const format = ref<ExportFormat>('png');
 const quality = ref(92);
 const native = ref(false);
@@ -107,24 +99,18 @@ const messageIsError = ref(false);
 const stage = useTemplateRef('stage');
 const canvas = useTemplateRef('canvas');
 const previews: Record<Slot, HTMLCanvasElement | undefined> = { a: undefined, b: undefined };
-const stageSize = ref({ width: 0, height: 0 });
 const cursor = ref('default');
 const draggingOver = ref<Slot | 'stage'>();
 
 const sizeA = computed(() => layers.a?.size);
 const ready = computed(() => Boolean(layers.a && layers.b));
 
-const zoom = computed(() => {
-  const size = sizeA.value;
-  if (!size) return 1;
-  if (zoomChoice.value !== 'fit') return Number(zoomChoice.value);
-  const fit = Math.min(
-    (stageSize.value.width - 2) / size.width,
-    (stageSize.value.height - 2) / size.height,
-    8,
-  );
-  return fit > 0 ? fit : 1;
-});
+const {
+  choice: zoomChoice,
+  zoom,
+  options: zoomOptions,
+  onWheel,
+} = useCanvasZoom(sizeA, stage, canvas, 8);
 
 const canvasStyle = computed(() => {
   const size = sizeA.value;
@@ -602,21 +588,12 @@ async function saveBoth(): Promise<void> {
 
 // --- 起動と後片付け ---
 
-let observer: ResizeObserver | undefined;
-
 onMounted(() => {
   const style = getComputedStyle(document.documentElement);
   colors = {
     frame: style.getPropertyValue('--color-warning').trim() || colors.frame,
     outline: style.getPropertyValue('--color-primary').trim() || colors.outline,
   };
-  if (stage.value) {
-    observer = new ResizeObserver(([entry]) => {
-      if (entry)
-        stageSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
-    });
-    observer.observe(stage.value);
-  }
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('paste', onPaste);
 
@@ -630,7 +607,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  observer?.disconnect();
   document.removeEventListener('keydown', onKeyDown);
   document.removeEventListener('paste', onPaste);
   cancelAnimationFrame(frame);
@@ -708,9 +684,7 @@ onBeforeUnmount(() => {
               <path d="M10.5 10.5 14 14" stroke-linecap="round" />
             </svg>
             <select v-model="zoomChoice" :class="['min-h-9 rounded-lg border border-border bg-sunken px-2 text-sm text-fg', focusRing]">
-              <option v-for="item in ZOOMS" :key="item.value" :value="item.value">
-                {{ item.value === 'fit' && layers.a ? `全体（${Math.round(zoom * 100)}%）` : item.label }}
-              </option>
+              <option v-for="item in zoomOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
             </select>
           </label>
         </div>
@@ -721,6 +695,7 @@ onBeforeUnmount(() => {
           class="checker relative grid h-[clamp(16rem,50dvh,36rem)] place-items-center overflow-auto rounded-xl border border-border p-3 min-[900px]:h-auto min-[900px]:min-h-0 min-[900px]:flex-1"
           :class="{ 'outline-2 -outline-offset-8 outline-dashed outline-primary': draggingOver === 'stage' }"
           @dragover.prevent="draggingOver = 'stage'"
+          @wheel="onWheel"
           @dragleave="draggingOver = undefined"
           @drop.prevent="onStageDrop"
         >
@@ -765,6 +740,7 @@ onBeforeUnmount(() => {
           <p class="hidden items-center gap-1.5 text-subtle sm:flex">
             <kbd class="rounded border border-border px-1 font-sans">←↑↓→</kbd> 1px
             <kbd class="ml-1 rounded border border-border px-1 font-sans">Shift</kbd>+矢印 10px
+            <kbd class="ml-1 rounded border border-border px-1 font-sans">Ctrl+ホイール</kbd> 拡大縮小
           </p>
         </div>
       </section>
