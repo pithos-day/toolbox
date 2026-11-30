@@ -17,7 +17,12 @@ export const tools: readonly Tool[] = [
     icon: 'scissors',
     component: () => import('./stack-crop/StackCrop.vue'),
   },
-  { id: 'easy-mosaic', name: 'かんたんモザイク', icon: 'noise-cube' },
+  {
+    id: 'easy-mosaic',
+    name: 'かんたんモザイク',
+    icon: 'noise-cube',
+    component: () => import('./easy-mosaic/EasyMosaic.vue'),
+  },
 ];
 
 export function findTool(id: string): Tool | undefined {
