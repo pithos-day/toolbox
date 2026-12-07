@@ -23,6 +23,12 @@ export const tools: readonly Tool[] = [
     icon: 'noise-cube',
     component: () => import('./easy-mosaic/EasyMosaic.vue'),
   },
+  {
+    id: 'random-number',
+    name: '乱数作成',
+    icon: 'number-dials',
+    component: () => import('./random-number/RandomNumber.vue'),
+  },
 ];
 
 export function findTool(id: string): Tool | undefined {

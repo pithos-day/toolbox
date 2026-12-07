@@ -49,5 +49,22 @@
       "start": 1,
       "count": 16
     }
+  },
+  "number-dials": {
+    "size": 64,
+    "fps": 10,
+    "frames": 17,
+    "idle": {
+      "start": 0,
+      "count": 1
+    },
+    "intro": {
+      "start": 1,
+      "count": 0
+    },
+    "loop": {
+      "start": 1,
+      "count": 16
+    }
   }
 }

@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { noiseCube } from './models/noise-cube.ts';
+import { numberDials } from './models/number-dials.ts';
 import { scissors } from './models/scissors.ts';
 import { toolbox } from './models/toolbox.ts';
 import { quantize } from './palette.ts';
@@ -17,7 +18,7 @@ import { flatten } from './scene.ts';
 import type { IconSpec, Phase } from './spec.ts';
 
 const OUTPUT = path.resolve(import.meta.dirname, '../../src/assets/icons');
-const ICONS: readonly IconSpec[] = [toolbox, scissors, noiseCube];
+const ICONS: readonly IconSpec[] = [toolbox, scissors, noiseCube, numberDials];
 const PHASES: readonly Phase[] = ['idle', 'intro', 'loop'];
 
 interface Range {
